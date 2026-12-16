@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum VoteType {
+  UPVOTE
+  DOWNVOTE
+}
+
+enum NotificationType {
+  NEW_ANSWER
+  NEW_COMMENT
+  ANSWER_ACCEPTED
+  NEW_VOTE
+}
+
+enum CommentTarget {
+  QUESTION
+  ANSWER
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  password     String
+  bio          String?  @db.Text
+  profileImage String?
+  role         UserRole @default(USER)
+  isVerified   Boolean  @default(false)
+  isBlocked    Boolean  @default(false)
+  reputation   Int      @default(0)
+
+  questions     Question[]
+  answers       Answer[]
+  comments      Comment[]
+  votes         Vote[]
+  refreshTokens RefreshToken[]
+  notifications Notification[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Question {
+  id          Int    @id @default(autoincrement())
+  title       String
+  description String @db.Text
+  views       Int    @default(0)
+
+  authorId Int
+  author   User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  answers          Answer[]
+  acceptedAnswer   Answer?       @relation("AcceptedAnswer", fields: [acceptedAnswerId], references: [id], onDelete: SetNull)
+  acceptedAnswerId Int?          @unique
+  comments         Comment[]
+  votes            Vote[]
+  tags             QuestionTag[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([authorId])
+  @@index([createdAt])
+}
+
+model Answer {
+  id         Int     @id @default(autoincrement())
+  content    String  @db.Text
+  isAccepted Boolean @default(false)
+
+  authorId Int
+  author   User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  questionId Int
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  acceptedFor Question? @relation("AcceptedAnswer")
+
+  comments Comment[]
+  votes    Vote[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([authorId])
+  @@index([questionId])
+}
+
+model Comment {
+  id         Int           @id @default(autoincrement())
+  content    String        @db.Text
+  targetType CommentTarget
+
+  authorId Int
+  author   User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  questionId Int?
+  question   Question? @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  answerId Int?
+  answer   Answer? @relation(fields: [answerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([questionId])
+  @@index([answerId])
+}
+
+model Vote {
+  id   Int      @id @default(autoincrement())
+  type VoteType
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  questionId Int?
+  question   Question? @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  answerId Int?
+  answer   Answer? @relation(fields: [answerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, questionId])
+  @@unique([userId, answerId])
+  @@index([questionId])
+  @@index([answerId])
+}
+
+model Tag {
+  id        Int           @id @default(autoincrement())
+  name      String        @unique
+  questions QuestionTag[]
+  createdAt DateTime      @default(now())
+}
+
+model QuestionTag {
+  questionId Int
+  tagId      Int
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  tag      Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, tagId])
+  @@index([tagId])
+}
+
+model RefreshToken {
+  id        Int       @id @default(autoincrement())
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Notification {
+  id        Int              @id @default(autoincrement())
+  type      NotificationType
+  message   String
+  isRead    Boolean          @default(false)
+  relatedId Int?
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+}
